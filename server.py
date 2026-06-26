@@ -53,6 +53,8 @@ class RestyleRequest(BaseModel):
     line_spacing: Optional[int] = None
     position_x: Optional[float] = None
     position_y: Optional[float] = None
+    text_align: Optional[str] = None
+    font_family: Optional[str] = None
 
 def process_pipeline(job_id: str, url: str, min_duration: int, max_duration: int, caption_style: str):
     try:
@@ -226,6 +228,10 @@ def restyle_clip(clip_filename: str, req: RestyleRequest):
             style["position_x"] = req.position_x
         if req.position_y is not None:
             style["position_y"] = req.position_y
+        if req.text_align is not None:
+            style["text_align"] = req.text_align
+        if req.font_family is not None:
+            style["font_family"] = req.font_family
 
         caption_vf = build_drawtext_filter(
             meta["transcript_segments"], 
@@ -246,6 +252,10 @@ def restyle_clip(clip_filename: str, req: RestyleRequest):
         
         # Update metadata sidecar
         meta["style_name"] = req.caption_style
+        if req.text_align:
+            meta["text_align"] = req.text_align
+        if req.font_family:
+            meta["font_family"] = req.font_family
         with open(meta_path, "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=2)
 

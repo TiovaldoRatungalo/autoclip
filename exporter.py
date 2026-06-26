@@ -83,6 +83,61 @@ PRESETS = {
         "outline_width": 1,
         "background_box": True,
         "background_opacity": 0.8
+    },
+    "neon_glow": {
+        "font_size": 56,
+        "font_color": "cyan",
+        "position": "bottom",
+        "outline_color": "magenta",
+        "outline_width": 3,
+        "background_box": False,
+        "background_opacity": 0.0,
+        "shadowcolor": "magenta",
+        "shadowx": 3,
+        "shadowy": 3,
+    },
+    "clean_serif": {
+        "font_size": 42,
+        "font_color": "white",
+        "position": "bottom",
+        "outline_color": "black",
+        "outline_width": 0,
+        "background_box": False,
+        "background_opacity": 0.0,
+        "shadowcolor": "black",
+        "shadowx": 2,
+        "shadowy": 2,
+    },
+    "boxed_highlight": {
+        "font_size": 48,
+        "font_color": "white",
+        "position": "bottom",
+        "outline_color": "black",
+        "outline_width": 0,
+        "background_box": True,
+        "background_opacity": 1.0,
+        "boxcolor": "black",
+    },
+    "soft_pastel": {
+        "font_size": 50,
+        "font_color": "#FFD1DC",
+        "position": "bottom",
+        "outline_color": "#555555",
+        "outline_width": 1,
+        "background_box": False,
+        "background_opacity": 0.0
+    },
+    "gradient_bold": {
+        "font_size": 64,
+        "font_color": "#FF5F6D",
+        "position": "bottom",
+        "outline_color": "white",
+        "outline_width": 2,
+        "background_box": False,
+        "background_opacity": 0.0,
+        "shadowcolor": "black",
+        "shadowx": 4,
+        "shadowy": 4,
     }
 }
 
@@ -228,9 +283,24 @@ def build_crop_filter(width: int, height: int, crop_x: float | None = None) -> s
 # ---------------------------------------------------------------------------
 # 3. Build drawtext filter untuk burnt-in caption
 # ---------------------------------------------------------------------------
-def get_font_file() -> str:
+def get_font_file(font_family: str | None = None) -> str:
     system = platform.system()
     if system == "Windows":
+        font_map = {
+            "Arial": "C:/Windows/Fonts/arial.ttf",
+            "Impact": "C:/Windows/Fonts/impact.ttf",
+            "Georgia": "C:/Windows/Fonts/georgia.ttf",
+            "Comic Sans MS": "C:/Windows/Fonts/comic.ttf",
+            "Verdana": "C:/Windows/Fonts/verdana.ttf",
+            "Times New Roman": "C:/Windows/Fonts/times.ttf"
+        }
+        if font_family and font_family in font_map:
+            path = font_map[font_family]
+            if os.path.exists(path):
+                path = path.replace("\\", "/")
+                path = path.replace(":", "\\:")
+                return path
+                
         path = "C:/Windows/Fonts/arial.ttf"
     elif system == "Darwin":
         path = "/Library/Fonts/Arial.ttf"
@@ -287,7 +357,8 @@ def build_drawtext_filter(
     if caption_style is None:
         caption_style = PRESETS["default"]
 
-    font_path = caption_style.get("font_path") or get_font_file()
+    font_family = caption_style.get("font_family")
+    font_path = caption_style.get("font_path") or get_font_file(font_family)
     font_size = caption_style.get("font_size", 48)
     font_color = caption_style.get("font_color", "white")
     position_str = caption_style.get("position", "bottom")
@@ -295,6 +366,12 @@ def build_drawtext_filter(
     outline_width = caption_style.get("outline_width", 2)
     bg_box = caption_style.get("background_box", True)
     bg_opacity = caption_style.get("background_opacity", 0.5)
+    box_color_preset = caption_style.get("boxcolor", "black")
+    shadow_color = caption_style.get("shadowcolor")
+    shadow_x = caption_style.get("shadowx")
+    shadow_y = caption_style.get("shadowy")
+    text_align = caption_style.get("text_align", "center")
+
     line_spacing = caption_style.get("line_spacing")  # opsional, int px
     custom_pos_x = caption_style.get("position_x")    # opsional, 0.0-1.0
     custom_pos_y = caption_style.get("position_y")    # opsional, 0.0-1.0
@@ -325,7 +402,10 @@ def build_drawtext_filter(
             y_pos = "(h*0.78)"
 
     box_val = 1 if bg_box else 0
-    box_color_str = f"black@{bg_opacity}"
+    box_color_str = f"{box_color_preset}@{bg_opacity}"
+
+    align_map = {"left": "L", "center": "C", "right": "R", "justify": "L"}
+    dt_text_align = align_map.get(text_align, "C")
 
     clip_dur = clip_end - clip_start
     filters: list[str] = []
@@ -373,7 +453,15 @@ def build_drawtext_filter(
             f"box={box_val}:",
             f"boxcolor={box_color_str}:",
             f"boxborderw=10:",
+            f"text_align={dt_text_align}:",
         ]
+
+        if shadow_color:
+            dt_parts.append(f"shadowcolor={shadow_color}:")
+        if shadow_x is not None:
+            dt_parts.append(f"shadowx={shadow_x}:")
+        if shadow_y is not None:
+            dt_parts.append(f"shadowy={shadow_y}:")
 
         # line_spacing hanya ditambahkan jika diisi (backward compatible)
         if line_spacing is not None:
@@ -576,7 +664,9 @@ def export_clips(
                 "end_time": end,
                 "transcript_segments": transcript_segments,
                 "style_name": style_name,
-                "crop_vf": crop_vf
+                "crop_vf": crop_vf,
+                "text_align": caption_style.get("text_align", "center") if caption_style else "center",
+                "font_family": caption_style.get("font_family", "Arial") if caption_style else "Arial"
             }
             meta_path = Path(result).with_suffix(".meta.json")
             with open(meta_path, "w", encoding="utf-8") as f:
