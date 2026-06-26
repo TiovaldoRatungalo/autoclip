@@ -118,7 +118,7 @@ def detect_highlights(
     transcript_segments: list[dict[str, Any]],
     video_id: str = "unknown",
     min_clip_duration: int = 15,
-    max_clip_duration: int = 60,
+    max_clip_duration: int = 180,
     top_n: int = 5,
 ) -> list[dict[str, Any]]:
     """
@@ -169,48 +169,108 @@ def detect_highlights(
     # ------------------------------------------------------------------
     # Tahap 2: Bangun candidate windows berpusat di tiap segmen
     # ------------------------------------------------------------------
-    log.info("Membangun candidate clip windows...")
+    log.info("Membangun candidate clip windows secara dinamis...")
     candidates: list[dict[str, Any]] = []
+
+    def is_boundary(seg: dict[str, Any], next_seg: dict[str, Any] | None) -> bool:
+        text = seg.get("text", "").strip()
+        if text.endswith((".", "!", "?")):
+            return True
+        if next_seg is not None:
+            gap = next_seg["start"] - seg["end"]
+            if gap > 1.5:
+                return True
+        return False
+
+    def get_forward_boundary(idx: int) -> int:
+        curr = idx
+        while curr < len(scored) - 1:
+            if is_boundary(scored[curr], scored[curr + 1]):
+                break
+            curr += 1
+        return curr
+
+    def get_backward_boundary(idx: int) -> int:
+        curr = idx
+        while curr > 0:
+            if is_boundary(scored[curr - 1], scored[curr]):
+                break
+            curr -= 1
+        return curr
 
     for i, anchor in enumerate(scored):
         anchor_score = anchor["_score"]
+        if anchor_score <= 0:
+            continue
 
-        # Window ideal: anchor di tengah
-        half = max_clip_duration / 2.0
-        win_start = max(0.0, anchor["start"] - half)
-        win_end   = min(total_duration, win_start + max_clip_duration)
-        # Koreksi jika kepotong di ujung
-        if win_end - win_start < min_clip_duration:
-            win_start = max(0.0, win_end - min_clip_duration)
+        start_idx = get_backward_boundary(i)
+        end_idx = get_forward_boundary(i)
 
-        win_duration = win_end - win_start
+        dur = scored[end_idx]["end"] - scored[start_idx]["start"]
 
-        # Kumpulkan semua segmen yang masuk window ini & hitung skor total
-        window_segs = [
-            s for s in scored
-            if s["start"] < win_end and s["end"] > win_start
-        ]
-        total_score = sum(s["_score"] for s in window_segs)
+        can_expand_forward = True
+        can_expand_backward = True
 
-        # Bonus: skor anchor dominan
-        total_score += anchor_score * 0.5
+        while dur < min_clip_duration and (can_expand_forward or can_expand_backward):
+            expanded_this_iter = False
 
-        # Preview teks: gabung semua teks dalam window
-        preview_texts = [s["text"] for s in window_segs]
-        text_preview  = " ".join(preview_texts)[:200]
+            # Coba perluas ke depan
+            if can_expand_forward and end_idx + 1 < len(scored):
+                next_end = get_forward_boundary(end_idx + 1)
+                new_dur = scored[next_end]["end"] - scored[start_idx]["start"]
+                if new_dur <= max_clip_duration:
+                    end_idx = next_end
+                    dur = new_dur
+                    expanded_this_iter = True
+                else:
+                    can_expand_forward = False
+            else:
+                can_expand_forward = False
 
-        if win_duration < min_clip_duration:
+            if dur >= min_clip_duration:
+                break
+
+            # Coba perluas ke belakang
+            if can_expand_backward and start_idx - 1 >= 0:
+                prev_start = get_backward_boundary(start_idx - 1)
+                new_dur = scored[end_idx]["end"] - scored[prev_start]["start"]
+                if new_dur <= max_clip_duration:
+                    start_idx = prev_start
+                    dur = new_dur
+                    expanded_this_iter = True
+                else:
+                    can_expand_backward = False
+            else:
+                can_expand_backward = False
+
+            if not expanded_this_iter:
+                break
+
+        # Potong jika base window sendiri sudah melebihi max_clip_duration
+        if dur > max_clip_duration:
+            while end_idx > start_idx and (scored[end_idx]["end"] - scored[start_idx]["start"]) > max_clip_duration:
+                end_idx -= 1
+            dur = scored[end_idx]["end"] - scored[start_idx]["start"]
+
+        if dur < min_clip_duration:
             log.debug(
                 f"  Window anchor seg[{anchor['id']}] terlalu pendek "
-                f"({win_duration:.1f}s < {min_clip_duration}s) — dilewati."
+                f"({dur:.1f}s < {min_clip_duration}s) meski diekspansi — dilewati."
             )
             continue
 
+        window_segs = scored[start_idx : end_idx + 1]
+        total_score = sum(s["_score"] for s in window_segs)
+        total_score += anchor_score * 0.5  # Bonus anchor dominan
+
+        preview_texts = [s["text"].strip() for s in window_segs]
+        text_preview  = " ".join(preview_texts)[:200]
+
         candidates.append({
             "anchor_seg_id": anchor["id"],
-            "start_time":    round(win_start, 3),
-            "end_time":      round(win_end, 3),
-            "duration":      round(win_duration, 2),
+            "start_time":    round(scored[start_idx]["start"], 3),
+            "end_time":      round(scored[end_idx]["end"], 3),
+            "duration":      round(dur, 2),
             "score":         round(total_score, 4),
             "text_preview":  text_preview,
             "segment_ids":   [s["id"] for s in window_segs],
@@ -263,7 +323,7 @@ def detect_highlights(
 def detect_highlights_from_file(
     transcript_json_path: str,
     min_clip_duration: int = 15,
-    max_clip_duration: int = 60,
+    max_clip_duration: int = 180,
     top_n: int = 5,
 ) -> str:
     """
@@ -331,12 +391,12 @@ if __name__ == "__main__":
 
     if len(sys.argv) < 2:
         print("Usage: python clipper.py <path_transcript_json> [min_dur] [max_dur] [top_n]")
-        print("Example: python clipper.py processing/jNQXAC9IVRw.json 15 60 5")
+        print("Example: python clipper.py processing/jNQXAC9IVRw.json 15 180 5")
         sys.exit(1)
 
     transcript_file = sys.argv[1]
     min_dur = int(sys.argv[2]) if len(sys.argv) > 2 else 15
-    max_dur = int(sys.argv[3]) if len(sys.argv) > 3 else 60
+    max_dur = int(sys.argv[3]) if len(sys.argv) > 3 else 180
     n       = int(sys.argv[4]) if len(sys.argv) > 4 else 5
 
     try:

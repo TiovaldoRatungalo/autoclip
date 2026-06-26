@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoClip | AI Short Generator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0c10;
+            --surface-color: #1f2833;
+            --surface-hover: #2c3a4a;
+            --primary-color: #66fcf1;
+            --primary-dark: #45a29e;
+            --text-main: #c5c6c7;
+            --text-light: #ffffff;
+            --danger: #ff4b4b;
+            --success: #4caf50;
+            --border-color: rgba(102, 252, 241, 0.1);
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-color); }
+        ::-webkit-scrollbar-thumb { background: var(--surface-color); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--primary-dark); }
+
+        /* Sidebar */
+        aside {
+            width: 260px;
+            background-color: var(--bg-color);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            z-index: 10;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--primary-color);
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 48px;
+            letter-spacing: 1px;
+        }
+
+        .logo i { font-size: 28px; }
+
+        .nav-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 14px 20px;
+            color: var(--text-main);
+            text-decoration: none;
+            font-weight: 500;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .nav-item i { font-size: 22px; }
+
+        .nav-item:hover, .nav-item.active {
+            background-color: var(--surface-color);
+            color: var(--text-light);
+        }
+        
+        .nav-item.active {
+            border-left: 4px solid var(--primary-color);
+            background: linear-gradient(90deg, rgba(102,252,241,0.1) 0%, transparent 100%);
+        }
+
+        /* Main Content */
+        main {
+            flex: 1;
+            overflow-y: auto;
+            position: relative;
+            background: radial-gradient(circle at top right, rgba(69, 162, 158, 0.05) 0%, transparent 50%);
+        }
+
+        .section {
+            display: none;
+            padding: 40px 60px;
+            max-width: 1400px;
+            margin: 0 auto;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .section.active { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            color: var(--text-light);
+            font-size: 32px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .subtitle {
+            color: var(--primary-dark);
+            font-size: 16px;
+            margin-bottom: 40px;
+        }
+
+        /* UI Elements */
+        .card {
+            background-color: var(--surface-color);
+            border-radius: 16px;
+            padding: 32px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 24px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-light);
+            font-weight: 500;
+            font-size: 15px;
+        }
+
+        input[type="text"], select {
+            width: 100%;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            color: var(--text-light);
+            padding: 14px 16px;
+            border-radius: 8px;
+            font-size: 15px;
+            outline: none;
+            transition: var(--transition);
+        }
+
+        input[type="text"]:focus, select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(102, 252, 241, 0.2);
+        }
+
+        .btn {
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+            border: none;
+            padding: 14px 28px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn:hover {
+            background-color: var(--text-light);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 252, 241, 0.3);
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--primary-color);
+            border: 1px solid var(--primary-color);
+        }
+        
+        .btn-outline:hover {
+            background: rgba(102, 252, 241, 0.1);
+            color: var(--primary-color);
+        }
+
+        /* URL Chips */
+        .chip-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .chip {
+            background-color: rgba(102, 252, 241, 0.1);
+            border: 1px solid var(--primary-dark);
+            color: var(--text-light);
+            padding: 8px 16px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .chip i {
+            cursor: pointer;
+            font-size: 18px;
+            color: var(--primary-color);
+        }
+
+        .chip i:hover { color: var(--danger); }
+
+        /* Range Slider */
+        .range-container {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .range-container input[type="range"] { flex: 1; }
+        .range-value { width: 40px; font-weight: 600; color: var(--primary-color); }
+
+        /* Processing Steps */
+        .job-card {
+            border-left: 4px solid var(--primary-dark);
+        }
+        
+        .job-card.done { border-color: var(--success); }
+        .job-card.error { border-color: var(--danger); }
+
+        .step-indicator {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+            position: relative;
+        }
+
+        .step-indicator::before {
+            content: '';
+            position: absolute;
+            top: 15px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background-color: var(--bg-color);
+            z-index: 1;
+        }
+
+        .step {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            color: var(--text-main);
+            width: 80px;
+        }
+
+        .step-circle {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background-color: var(--bg-color);
+            border: 2px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            transition: var(--transition);
+        }
+
+        .step.active .step-circle {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 15px rgba(102, 252, 241, 0.4);
+        }
+        
+        .step.done .step-circle {
+            background-color: var(--primary-dark);
+            border-color: var(--primary-dark);
+            color: var(--bg-color);
+        }
+
+        .step-label { font-size: 12px; font-weight: 500; text-align: center; }
+        .step.active .step-label { color: var(--text-light); }
+
+        /* Library Grid */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 24px;
+        }
+
+        .video-card {
+            background-color: var(--surface-color);
+            border-radius: 16px;
+            overflow: hidden;
+            position: relative;
+            aspect-ratio: 9/16;
+            border: 1px solid var(--border-color);
+            transition: var(--transition);
+        }
+
+        .video-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--primary-color);
+            box-shadow: 0 10px 25px rgba(102, 252, 241, 0.15);
+        }
+
+        .video-card video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            background: #000;
+        }
+
+        .card-overlay {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            padding: 20px 16px 16px;
+            background: linear-gradient(to top, rgba(11, 12, 16, 0.95), transparent);
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .card-title {
+            color: var(--text-light);
+            font-size: 14px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .card-meta {
+            color: var(--primary-color);
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .card-actions {
+            position: absolute;
+            top: 12px; right: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .icon-btn {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            background: rgba(11, 12, 16, 0.7);
+            backdrop-filter: blur(4px);
+            color: var(--text-light);
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: var(--transition);
+            pointer-events: auto;
+            text-decoration: none;
+        }
+
+        .icon-btn:hover {
+            background: var(--primary-color);
+            color: var(--bg-color);
+            transform: scale(1.1);
+        }
+
+        .checkbox-container {
+            position: absolute;
+            top: 12px; left: 12px;
+            z-index: 5;
+        }
+
+        .custom-checkbox {
+            appearance: none;
+            width: 24px; height: 24px;
+            border-radius: 6px;
+            background: rgba(11, 12, 16, 0.7);
+            border: 2px solid rgba(255,255,255,0.5);
+            cursor: pointer;
+            transition: var(--transition);
+            display: grid;
+            place-content: center;
+        }
+
+        .custom-checkbox::before {
+            content: "done";
+            font-family: "Material Icons Outlined";
+            font-size: 16px;
+            color: var(--bg-color);
+            transform: scale(0);
+            transition: 0.2s transform ease-in-out;
+        }
+
+        .custom-checkbox:checked {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+        
+        .custom-checkbox:checked::before { transform: scale(1); }
+
+        /* Dropdown Menu */
+        .dropdown {
+            position: absolute;
+            top: 50px; right: 12px;
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            width: 160px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            overflow: hidden;
+            display: none;
+            z-index: 20;
+            flex-direction: column;
+        }
+
+        .dropdown.show { display: flex; }
+
+        .dropdown button {
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            padding: 12px 16px;
+            text-align: left;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: var(--transition);
+        }
+
+        .dropdown button:hover {
+            background: var(--surface-hover);
+            color: var(--text-light);
+        }
+
+        .dropdown button.active-style {
+            color: var(--primary-color);
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--primary-dark);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-weight: 500;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            opacity: 0;
+            transition: var(--transition);
+            z-index: 1000;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* Loading Spinner Overlay */
+        .spinner-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(11, 12, 16, 0.8);
+            backdrop-filter: blur(2px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 10;
+        }
+
+        .spinner {
+            width: 40px; height: 40px;
+            border: 3px solid rgba(102, 252, 241, 0.2);
+            border-top-color: var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .empty-state {
+            grid-column: 1 / -1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 80px 0;
+            color: var(--text-main);
+        }
+        .empty-state i { font-size: 64px; margin-bottom: 16px; opacity: 0.5; }
+
+        /* Bulk Actions */
+        .bulk-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            background: var(--surface-color);
+            padding: 16px 24px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+
+        /* ============================================= */
+        /* Caption Editor Modal                         */
+        /* ============================================= */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(6px);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal-backdrop.open { display: flex; }
+
+        .caption-editor {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            width: 820px;
+            max-width: 95vw;
+            max-height: 92vh;
+            overflow-y: hidden;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .editor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 28px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .editor-header h2 {
+            color: var(--text-light);
+            font-size: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .editor-header h2 i { color: var(--primary-color); }
+
+        .editor-close {
+            background: none;
+            border: none;
+            color: var(--text-main);
+            cursor: pointer;
+            font-size: 24px;
+            padding: 4px;
+            border-radius: 8px;
+            transition: var(--transition);
+        }
+        .editor-close:hover { color: var(--text-light); background: var(--surface-hover); }
+
+        .editor-body {
+            display: flex;
+            gap: 28px;
+            padding: 28px;
+            overflow-y: auto;
+        }
+
+        /* Canvas area — thumbnail + draggable caption */
+        .canvas-wrapper {
+            flex: 0 0 auto;
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid var(--border-color);
+            background: #000;
+            cursor: default;
+            user-select: none;
+        }
+
+        .canvas-wrapper img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .caption-handle {
+            position: absolute;
+            cursor: grab;
+            padding: 8px 16px;
+            border-radius: 6px;
+            text-align: center;
+            white-space: pre-wrap;
+            word-break: break-word;
+            max-width: 90%;
+            transition: box-shadow 0.15s ease;
+            pointer-events: auto;
+        }
+
+        .caption-handle:active { cursor: grabbing; }
+
+        .caption-handle:hover,
+        .caption-handle.dragging {
+            box-shadow: 0 0 0 2px var(--primary-color), 0 4px 20px rgba(102, 252, 241, 0.35);
+        }
+
+        .caption-handle .drag-hint {
+            position: absolute;
+            top: -26px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 10px;
+            color: var(--primary-color);
+            background: rgba(0,0,0,0.7);
+            padding: 2px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            pointer-events: none;
+        }
+
+        .caption-handle:hover .drag-hint { opacity: 1; }
+
+        /* Controls panel */
+        .editor-controls {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 240px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-group label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .slider-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .slider-row input[type="range"] {
+            flex: 1;
+            accent-color: var(--primary-color);
+        }
+
+        .slider-val {
+            min-width: 38px;
+            text-align: right;
+            font-weight: 600;
+            color: var(--primary-color);
+            font-size: 14px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .pos-readout {
+            display: flex;
+            gap: 16px;
+            font-size: 13px;
+            color: var(--text-main);
+            padding: 10px 14px;
+            background: var(--bg-color);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .pos-readout span { font-weight: 600; color: var(--primary-color); }
+
+        .editor-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            padding: 16px 28px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .btn-cancel {
+            background: transparent;
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 15px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .btn-cancel:hover { color: var(--text-light); border-color: var(--text-main); }
+
+        .btn-apply {
+            background: var(--primary-color);
+            color: var(--bg-color);
+            border: none;
+            padding: 12px 28px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 15px;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-apply:hover { background: var(--text-light); transform: translateY(-1px); box-shadow: 0 4px 15px rgba(102,252,241,0.3); }
+        .btn-apply:disabled { opacity: 0.5; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <aside>
+        <div class="logo">
+            <i class="material-icons-outlined">auto_awesome</i>
+            AutoClip
+        </div>
+        <nav class="nav-menu">
+            <a class="nav-item active" onclick="navTo('create')">
+                <i class="material-icons-outlined">add_circle_outline</i>
+                Create
+            </a>
+            <a class="nav-item" onclick="navTo('processing')" id="nav-processing" style="display: none;">
+                <i class="material-icons-outlined">hourglass_empty</i>
+                Processing
+            </a>
+            <a class="nav-item" onclick="navTo('library')">
+                <i class="material-icons-outlined">video_library</i>
+                Library
+            </a>
+            <a class="nav-item" onclick="navTo('settings')">
+                <i class="material-icons-outlined">settings</i>
+                Settings
+            </a>
+        </nav>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main>
+        <!-- CREATE SECTION -->
+        <div id="section-create" class="section active">
+            <h1>Create Clips</h1>
+            <p class="subtitle">Turn long-form videos into viral shorts instantly.</p>
+
+            <div class="card">
+                <label>YouTube URLs</label>
+                <div style="display: flex; gap: 12px; margin-bottom: 8px;">
+                    <input type="text" id="yt-input" placeholder="https://www.youtube.com/watch?v=..." onkeypress="if(event.key === 'Enter') addUrl()">
+                    <button class="btn btn-outline" onclick="addUrl()"><i class="material-icons-outlined">add</i> Add</button>
+                </div>
+                <div class="chip-container" id="url-chips"></div>
+            </div>
+
+            <div class="card">
+                <label style="margin-bottom: 16px; display: block;">Duration Range (Seconds)</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px;">
+                    <div>
+                        <span style="font-size: 13px; color: var(--text-main); display: block; margin-bottom: 8px;">Minimum:</span>
+                        <div class="range-container">
+                            <input type="range" id="min-duration" min="15" max="60" value="15" oninput="document.getElementById('min-val').innerText = this.value">
+                            <span class="range-value" id="min-val">15</span>
+                        </div>
+                    </div>
+                    <div>
+                        <span style="font-size: 13px; color: var(--text-main); display: block; margin-bottom: 8px;">Maximum:</span>
+                        <div class="range-container">
+                            <input type="range" id="max-duration" min="30" max="180" value="60" oninput="document.getElementById('max-val').innerText = this.value">
+                            <span class="range-value" id="max-val">60</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="text-align: right;">
+                <button class="btn" onclick="generateClips()">
+                    <i class="material-icons-outlined">rocket_launch</i>
+                    Generate Clips
+                </button>
+            </div>
+        </div>
+
+        <!-- PROCESSING SECTION -->
+        <div id="section-processing" class="section">
+            <h1>Processing Engine</h1>
+            <p class="subtitle">AI is analyzing your videos. This may take a few minutes.</p>
+
+            <div id="jobs-container">
+                <!-- Job cards will be injected here -->
+            </div>
+            
+            <div style="text-align: center; margin-top: 40px; display: none;" id="processing-done-actions">
+                <button class="btn" onclick="navTo('library')">View in Library</button>
+            </div>
+        </div>
+
+        <!-- LIBRARY SECTION -->
+        <div id="section-library" class="section">
+            <h1>Results Library</h1>
+            <p class="subtitle" id="library-count">Displaying 0 clips</p>
+
+            <div class="bulk-actions">
+                <div>
+                    <span id="selected-count" style="font-weight: 600;">0</span> clips selected
+                </div>
+                <button class="btn" id="bulk-download-btn" onclick="downloadSelected()" style="opacity: 0.5; pointer-events: none;">
+                    <i class="material-icons-outlined">download</i> Download Selected
+                </button>
+            </div>
+
+            <div class="grid" id="gallery-grid">
+                <!-- Video cards will be injected here -->
+            </div>
+        </div>
+
+        <!-- SETTINGS SECTION -->
+        <div id="section-settings" class="section">
+            <h1>Settings</h1>
+            <p class="subtitle">Configure default workspace preferences.</p>
+            <div class="card">
+                <p style="opacity: 0.7; font-style: italic;">Preferences placeholder. Settings will be available in the next update.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Caption Editor Modal -->
+    <div id="caption-editor-backdrop" class="modal-backdrop" onclick="if(event.target===this)closeCaptionEditor()">
+        <div class="caption-editor">
+            <div class="editor-header">
+                <h2><i class="material-icons-outlined">tune</i> Caption Editor</h2>
+                <button class="editor-close" onclick="closeCaptionEditor()">
+                    <i class="material-icons-outlined">close</i>
+                </button>
+            </div>
+            <div class="editor-body">
+                <!-- Canvas: thumbnail + draggable caption -->
+                <div class="canvas-wrapper" id="editor-canvas">
+                    <img id="editor-thumb" alt="Preview" draggable="false">
+                    <div class="caption-handle" id="caption-handle">
+                        <span class="drag-hint">Drag to reposition</span>
+                        <span id="caption-preview-text">Sample Caption</span>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="editor-controls">
+                    <div class="control-group">
+                        <label>Preset Style</label>
+                        <select id="editor-preset" onchange="onPresetChange()">
+                            <option value="default">Default</option>
+                            <option value="bold_yellow">Bold Yellow</option>
+                            <option value="minimal_white">Minimal White</option>
+                            <option value="top_bar">Top Bar</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Font Size</label>
+                        <div class="slider-row">
+                            <input type="range" id="editor-fontsize" min="24" max="96" value="48" oninput="onFontSizeChange(this.value)">
+                            <span class="slider-val" id="fontsize-val">48</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Line Spacing</label>
+                        <div class="slider-row">
+                            <input type="range" id="editor-linespacing" min="0" max="20" value="0" oninput="onLineSpacingChange(this.value)">
+                            <span class="slider-val" id="linespacing-val">0</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Position</label>
+                        <div class="pos-readout">
+                            X: <span id="pos-x-val">0.50</span>
+                            &nbsp;&nbsp;
+                            Y: <span id="pos-y-val">0.78</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="editor-footer">
+                <button class="btn-cancel" onclick="closeCaptionEditor()">Cancel</button>
+                <button class="btn-apply" id="btn-apply" onclick="applyCaptionStyle()">
+                    <i class="material-icons-outlined">check</i>
+                    Apply
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast">
+        <i class="material-icons-outlined">check_circle</i>
+        <span id="toast-msg">Success!</span>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // State
+        let urlsToProcess = [];
+        let activeJobs = [];
+        let pollInterval = null;
+        let allClips = [];
+        let selectedClips = new Set();
+
+        // Navigation
+        function navTo(sectionId) {
+            document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(`section-${sectionId}`).classList.add('active');
+            
+            const navItems = document.querySelectorAll('.nav-item');
+            for(let item of navItems) {
+                if (item.getAttribute('onclick').includes(sectionId)) {
+                    item.classList.add('active');
+                }
+            }
+
+            if (sectionId === 'library') {
+                loadLibrary();
+            }
+        }
+
+        // Toast
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // --- CREATE SECTION LOGIC ---
+        function addUrl() {
+            const input = document.getElementById('yt-input');
+            const val = input.value.trim();
+            if (val && !urlsToProcess.includes(val)) {
+                urlsToProcess.push(val);
+                renderChips();
+                input.value = '';
+            }
+        }
+
+        function removeUrl(url) {
+            urlsToProcess = urlsToProcess.filter(u => u !== url);
+            renderChips();
+        }
+
+        function renderChips() {
+            const container = document.getElementById('url-chips');
+            container.innerHTML = urlsToProcess.map(url => `
+                <div class="chip">
+                    ${url} <i class="material-icons-outlined" onclick="removeUrl('${url}')">cancel</i>
+                </div>
+            `).join('');
+        }
+
+        async function generateClips() {
+            if (urlsToProcess.length === 0) {
+                showToast("Please add at least one YouTube URL.");
+                return;
+            }
+            const minDur = parseInt(document.getElementById('min-duration').value);
+            const maxDur = parseInt(document.getElementById('max-duration').value);
+            const style = "default";
+
+            try {
+                const res = await fetch('/api/process', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        urls: urlsToProcess,
+                        min_duration: minDur,
+                        max_duration: maxDur,
+                        caption_style: style
+                    })
+                });
+                const data = await res.json();
+                
+                // Switch to processing
+                activeJobs = data.job_ids;
+                urlsToProcess = [];
+                renderChips();
+                document.getElementById('nav-processing').style.display = 'flex';
+                initProcessingUI();
+                navTo('processing');
+                startPolling();
+                showToast("Processing started!");
+            } catch (err) {
+                console.error(err);
+                showToast("Error starting process.");
+            }
+        }
+
+        // --- PROCESSING SECTION LOGIC ---
+        function initProcessingUI() {
+            const container = document.getElementById('jobs-container');
+            container.innerHTML = activeJobs.map(id => `
+                <div class="card job-card" id="job-${id}">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+                        <span style="font-weight: 600; font-family: monospace; color: var(--text-light);">${id.substring(0,8)}...</span>
+                        <span class="status-badge" style="color: var(--primary-color);">Starting...</span>
+                    </div>
+                    <div class="progress-text" style="font-size: 14px; opacity: 0.8; margin-bottom: 8px;">Initializing...</div>
+                    
+                    <div class="step-indicator">
+                        <div class="step step-download" data-step="downloading">
+                            <div class="step-circle">1</div>
+                            <div class="step-label">Download</div>
+                        </div>
+                        <div class="step step-transcribe" data-step="transcribing">
+                            <div class="step-circle">2</div>
+                            <div class="step-label">Transcribe</div>
+                        </div>
+                        <div class="step step-detect" data-step="detecting">
+                            <div class="step-circle">3</div>
+                            <div class="step-label">Detect</div>
+                        </div>
+                        <div class="step step-export" data-step="exporting">
+                            <div class="step-circle">4</div>
+                            <div class="step-label">Export</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            document.getElementById('processing-done-actions').style.display = 'none';
+        }
+
+        function startPolling() {
+            if (pollInterval) clearInterval(pollInterval);
+            pollInterval = setInterval(async () => {
+                let allDone = true;
+                for (let id of activeJobs) {
+                    try {
+                        const res = await fetch(`/api/status/${id}`);
+                        const data = await res.json();
+                        updateJobUI(id, data);
+                        if (data.status !== 'done' && data.status !== 'error') {
+                            allDone = false;
+                        }
+                    } catch (e) {
+                        console.error("Polling error", e);
+                    }
+                }
+                if (allDone) {
+                    clearInterval(pollInterval);
+                    document.getElementById('processing-done-actions').style.display = 'block';
+                    showToast("All jobs completed!");
+                }
+            }, 3000);
+        }
+
+        const stepsOrder = ['downloading', 'transcribing', 'detecting', 'exporting', 'done'];
+
+        function updateJobUI(id, data) {
+            const card = document.getElementById(`job-${id}`);
+            if (!card) return;
+            
+            card.querySelector('.status-badge').innerText = data.status.toUpperCase();
+            card.querySelector('.progress-text').innerText = data.progress;
+
+            if (data.status === 'done') card.classList.add('done');
+            if (data.status === 'error') card.classList.add('error');
+
+            const currentIdx = stepsOrder.indexOf(data.status);
+            card.querySelectorAll('.step').forEach((el, idx) => {
+                el.classList.remove('active', 'done');
+                if (idx < currentIdx || data.status === 'done') el.classList.add('done');
+                if (idx === currentIdx && data.status !== 'done') el.classList.add('active');
+            });
+        }
+
+        // --- LIBRARY SECTION LOGIC ---
+        async function loadLibrary() {
+            try {
+                const res = await fetch('/api/clips');
+                const data = await res.json();
+                allClips = data.clips || [];
+                renderGallery();
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function renderGallery() {
+            const container = document.getElementById('gallery-grid');
+            document.getElementById('library-count').innerText = `Displaying ${allClips.length} clips`;
+            
+            if (allClips.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="material-icons-outlined">videocam_off</i>
+                        <h2>No clips found</h2>
+                        <p>Generate some clips first to see them here.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = allClips.map(clip => {
+                const isSelected = selectedClips.has(clip.filename);
+                const safeId = clip.filename.replace(/\./g, '-');
+                
+                return `
+                    <div class="video-card" data-filename="${clip.filename}">
+                        <div class="checkbox-container">
+                            <input type="checkbox" class="custom-checkbox" onchange="toggleSelect('${clip.filename}')" ${isSelected ? 'checked' : ''}>
+                        </div>
+                        
+                        <video src="${clip.url}" loop muted playsinline onmouseover="this.play()" onmouseout="this.pause()"></video>
+                        
+                        <div class="card-overlay">
+                            <div class="card-title" title="${clip.filename}">${clip.filename}</div>
+                            <div class="card-meta">${clip.duration_seconds}s • ${clip.caption_style.replace('_', ' ')}</div>
+                        </div>
+                        
+                        <div class="card-actions">
+                            <a href="#" onclick="forceDownload('${clip.url}', '${clip.filename}', event)" class="icon-btn" title="Download">
+                                <i class="material-icons-outlined">download</i>
+                            </a>
+                            ${clip.restylable ? `
+                            <button onclick="openCaptionEditor('${clip.filename}', '${clip.caption_style}', event)" class="icon-btn" title="Customize">
+                                <i class="material-icons-outlined">palette</i>
+                            </button>
+                            ` : ''}
+                        </div>
+
+                        ${clip.restylable ? `
+                        <div id="spinner-${safeId}" class="spinner-overlay">
+                            <div class="spinner"></div>
+                            <span style="font-size:12px; font-weight:500;">Rendering...</span>
+                        </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+            updateBulkActions();
+        }
+
+        // ===================================================
+        // Caption Editor Modal Logic
+        // ===================================================
+        const PRESET_DEFAULTS = {
+            default:       { font_size: 48, position: 'bottom', font_color: 'white', outline_color: 'black' },
+            bold_yellow:   { font_size: 72, position: 'bottom', font_color: 'yellow', outline_color: 'black' },
+            minimal_white: { font_size: 36, position: 'bottom', font_color: 'white', outline_color: 'black' },
+            top_bar:       { font_size: 48, position: 'top',    font_color: 'white', outline_color: 'black' },
+        };
+
+        let editorState = {
+            filename: null,
+            videoWidth: 1080,
+            videoHeight: 1920,
+            posX: 0.5,
+            posY: 0.78,
+            isDragging: false,
+            dragOffsetX: 0,
+            dragOffsetY: 0,
+        };
+
+        async function openCaptionEditor(filename, currentStyle, e) {
+            if (e) { e.stopPropagation(); e.preventDefault(); }
+            editorState.filename = filename;
+
+            // Load thumbnail and metadata
+            const thumbRes = await fetch(`/api/clips/${filename}/thumbnail`);
+            if (!thumbRes.ok) {
+                showToast('Failed to load thumbnail');
+                return;
+            }
+
+            editorState.videoWidth = parseInt(thumbRes.headers.get('X-Video-Width') || '1080');
+            editorState.videoHeight = parseInt(thumbRes.headers.get('X-Video-Height') || '1920');
+
+            const blob = await thumbRes.blob();
+            const thumbUrl = URL.createObjectURL(blob);
+            const img = document.getElementById('editor-thumb');
+            img.src = thumbUrl;
+
+            // Wait for image to load, then size canvas
+            img.onload = () => {
+                const canvasWrapper = document.getElementById('editor-canvas');
+                // Fit canvas in available space, responsive to window size
+                const maxH = Math.min(520, window.innerHeight * 0.5);
+                const aspect = editorState.videoWidth / editorState.videoHeight;
+                const displayH = maxH;
+                const displayW = Math.round(displayH * aspect);
+                canvasWrapper.style.width = displayW + 'px';
+                canvasWrapper.style.height = displayH + 'px';
+
+                // Position caption handle
+                updateCaptionHandlePosition();
+            };
+
+            // Set preset dropdown
+            const presetSelect = document.getElementById('editor-preset');
+            presetSelect.value = currentStyle;
+
+            // Set sliders from preset defaults
+            const presetDefaults = PRESET_DEFAULTS[currentStyle] || PRESET_DEFAULTS['default'];
+            document.getElementById('editor-fontsize').value = presetDefaults.font_size;
+            document.getElementById('fontsize-val').textContent = presetDefaults.font_size;
+            document.getElementById('editor-linespacing').value = 0;
+            document.getElementById('linespacing-val').textContent = '0';
+
+            // Set initial position from preset
+            if (presetDefaults.position === 'top') {
+                editorState.posX = 0.5;
+                editorState.posY = 0.15;
+            } else if (presetDefaults.position === 'middle') {
+                editorState.posX = 0.5;
+                editorState.posY = 0.5;
+            } else {
+                editorState.posX = 0.5;
+                editorState.posY = 0.78;
+            }
+            updatePositionReadout();
+
+            // Set caption preview styling
+            updateCaptionPreviewStyle();
+
+            // Load actual transcript text from meta if available
+            loadCaptionPreviewText(filename);
+
+            // Show modal
+            document.getElementById('caption-editor-backdrop').classList.add('open');
+        }
+
+        async function loadCaptionPreviewText(filename) {
+            try {
+                const metaRes = await fetch(`/clips/${filename.replace('.mp4', '.meta.json')}`);
+                if (metaRes.ok) {
+                    const meta = await metaRes.json();
+                    const segs = meta.transcript_segments || [];
+                    const start = meta.start_time || 0;
+                    const end = meta.end_time || 0;
+                    // Pick first overlapping segment
+                    const mid = start + (end - start) / 2;
+                    const seg = segs.find(s => s.start <= mid && s.end >= mid);
+                    if (seg && seg.text) {
+                        // Wrap like exporter does (~30 chars per line)
+                        const words = seg.text.trim().split(/\s+/);
+                        let lines = [], line = '';
+                        for (const w of words) {
+                            if (line.length + w.length + 1 > 30 && line) {
+                                lines.push(line.trim());
+                                line = w + ' ';
+                            } else {
+                                line += w + ' ';
+                            }
+                        }
+                        if (line.trim()) lines.push(line.trim());
+                        document.getElementById('caption-preview-text').textContent = lines.join('\n');
+                        return;
+                    }
+                }
+            } catch (e) { /* ignore, use fallback */ }
+            document.getElementById('caption-preview-text').textContent = 'Sample Caption Text\nSecond Line';
+        }
+
+        function closeCaptionEditor() {
+            document.getElementById('caption-editor-backdrop').classList.remove('open');
+            editorState.filename = null;
+        }
+
+        function onPresetChange() {
+            const preset = document.getElementById('editor-preset').value;
+            const defaults = PRESET_DEFAULTS[preset] || PRESET_DEFAULTS['default'];
+            document.getElementById('editor-fontsize').value = defaults.font_size;
+            document.getElementById('fontsize-val').textContent = defaults.font_size;
+
+            if (defaults.position === 'top') {
+                editorState.posY = 0.15;
+            } else if (defaults.position === 'middle') {
+                editorState.posY = 0.5;
+            } else {
+                editorState.posY = 0.78;
+            }
+            editorState.posX = 0.5;
+            updatePositionReadout();
+            updateCaptionHandlePosition();
+            updateCaptionPreviewStyle();
+        }
+
+        function onFontSizeChange(val) {
+            document.getElementById('fontsize-val').textContent = val;
+            updateCaptionPreviewStyle();
+        }
+
+        function onLineSpacingChange(val) {
+            document.getElementById('linespacing-val').textContent = val;
+            updateCaptionPreviewStyle();
+        }
+
+        function updateCaptionPreviewStyle() {
+            const handle = document.getElementById('caption-handle');
+            const preset = document.getElementById('editor-preset').value;
+            const defaults = PRESET_DEFAULTS[preset] || PRESET_DEFAULTS['default'];
+            const fontSize = parseInt(document.getElementById('editor-fontsize').value);
+            const lineSpacing = parseInt(document.getElementById('editor-linespacing').value);
+
+            // Scale font: video is 1920px tall but canvas is ~520px tall
+            const canvas = document.getElementById('editor-canvas');
+            const scale = canvas.offsetHeight / editorState.videoHeight;
+            const displayFontSize = Math.max(10, Math.round(fontSize * scale));
+
+            handle.style.fontSize = displayFontSize + 'px';
+            handle.style.lineHeight = (displayFontSize + Math.round(lineSpacing * scale)) + 'px';
+            handle.style.color = defaults.font_color;
+            handle.style.textShadow = `
+                -1px -1px 0 ${defaults.outline_color},
+                 1px -1px 0 ${defaults.outline_color},
+                -1px  1px 0 ${defaults.outline_color},
+                 1px  1px 0 ${defaults.outline_color},
+                 0 2px 6px rgba(0,0,0,0.6)
+            `;
+
+            // Background box for default and top_bar presets
+            if (preset === 'default' || preset === 'top_bar') {
+                handle.style.background = 'rgba(0,0,0,0.5)';
+            } else {
+                handle.style.background = 'transparent';
+            }
+        }
+
+        function updateCaptionHandlePosition() {
+            const canvas = document.getElementById('editor-canvas');
+            const handle = document.getElementById('caption-handle');
+            if (!canvas || !handle) return;
+
+            const cw = canvas.offsetWidth;
+            const ch = canvas.offsetHeight;
+            const hw = handle.offsetWidth;
+            const hh = handle.offsetHeight;
+
+            // Center the handle around the position point
+            let left = editorState.posX * cw - hw / 2;
+            let top  = editorState.posY * ch - hh / 2;
+
+            // Clamp within canvas
+            left = Math.max(0, Math.min(left, cw - hw));
+            top  = Math.max(0, Math.min(top, ch - hh));
+
+            handle.style.left = left + 'px';
+            handle.style.top  = top + 'px';
+        }
+
+        function updatePositionReadout() {
+            document.getElementById('pos-x-val').textContent = editorState.posX.toFixed(2);
+            document.getElementById('pos-y-val').textContent = editorState.posY.toFixed(2);
+        }
+
+        // --- Drag logic ---
+        (function initDrag() {
+            const handle = document.getElementById('caption-handle');
+
+            function startDrag(clientX, clientY, e) {
+                e.preventDefault();
+                const canvas = document.getElementById('editor-canvas');
+                const rect = canvas.getBoundingClientRect();
+                const handleRect = handle.getBoundingClientRect();
+
+                editorState.isDragging = true;
+                editorState.dragOffsetX = clientX - handleRect.left;
+                editorState.dragOffsetY = clientY - handleRect.top;
+                handle.classList.add('dragging');
+            }
+
+            function moveDrag(clientX, clientY) {
+                if (!editorState.isDragging) return;
+                const canvas = document.getElementById('editor-canvas');
+                const rect = canvas.getBoundingClientRect();
+                const hw = handle.offsetWidth;
+                const hh = handle.offsetHeight;
+
+                let left = clientX - rect.left - editorState.dragOffsetX;
+                let top  = clientY - rect.top  - editorState.dragOffsetY;
+
+                // Clamp
+                left = Math.max(0, Math.min(left, rect.width - hw));
+                top  = Math.max(0, Math.min(top, rect.height - hh));
+
+                handle.style.left = left + 'px';
+                handle.style.top  = top + 'px';
+
+                // Compute position as center of handle relative to canvas
+                editorState.posX = Math.max(0, Math.min(1, (left + hw / 2) / rect.width));
+                editorState.posY = Math.max(0, Math.min(1, (top + hh / 2) / rect.height));
+                updatePositionReadout();
+            }
+
+            function endDrag() {
+                if (!editorState.isDragging) return;
+                editorState.isDragging = false;
+                handle.classList.remove('dragging');
+            }
+
+            // Mouse events
+            handle.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY, e));
+            document.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+            document.addEventListener('mouseup', endDrag);
+
+            // Touch events
+            handle.addEventListener('touchstart', (e) => {
+                const t = e.touches[0];
+                startDrag(t.clientX, t.clientY, e);
+            }, { passive: false });
+            document.addEventListener('touchmove', (e) => {
+                if (!editorState.isDragging) return;
+                const t = e.touches[0];
+                moveDrag(t.clientX, t.clientY);
+            }, { passive: false });
+            document.addEventListener('touchend', endDrag);
+        })();
+
+        // --- Apply ---
+        async function applyCaptionStyle() {
+            const filename = editorState.filename;
+            if (!filename) return;
+
+            const preset = document.getElementById('editor-preset').value;
+            const fontSize = parseInt(document.getElementById('editor-fontsize').value);
+            const lineSpacing = parseInt(document.getElementById('editor-linespacing').value);
+
+            const applyBtn = document.getElementById('btn-apply');
+            applyBtn.disabled = true;
+            applyBtn.innerHTML = '<div class="spinner" style="width:18px;height:18px;border-width:2px;"></div> Rendering...';
+
+            const safeId = filename.replace(/\./g, '-');
+            const spinner = document.getElementById(`spinner-${safeId}`);
+            if (spinner) spinner.style.display = 'flex';
+
+            try {
+                const body = {
+                    caption_style: preset,
+                    font_size: fontSize,
+                    position_x: parseFloat(editorState.posX.toFixed(4)),
+                    position_y: parseFloat(editorState.posY.toFixed(4)),
+                };
+                if (lineSpacing > 0) body.line_spacing = lineSpacing;
+
+                const res = await fetch(`/api/clips/${filename}/restyle`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                });
+
+                if (res.ok) {
+                    // Close modal
+                    closeCaptionEditor();
+
+                    // Update clip data
+                    const clipItem = allClips.find(c => c.filename === filename);
+                    if (clipItem) clipItem.caption_style = preset;
+
+                    // Refresh video with cache-bust
+                    const card = document.querySelector(`[data-filename="${filename}"]`);
+                    if (card) {
+                        const video = card.querySelector('video');
+                        if (video) {
+                            video.src = `/clips/${filename}?t=${Date.now()}`;
+                            video.load();
+                        }
+                    }
+
+                    renderGallery();
+                    showToast('Caption style applied!');
+                } else {
+                    const err = await res.json();
+                    showToast('Apply failed: ' + (err.detail || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error(error);
+                showToast('Network error during apply.');
+            } finally {
+                applyBtn.disabled = false;
+                applyBtn.innerHTML = '<i class="material-icons-outlined">check</i> Apply';
+                if (spinner) spinner.style.display = 'none';
+            }
+        }
+
+        // --- DOWNLOAD LOGIC ---
+        function toggleSelect(filename) {
+            if (selectedClips.has(filename)) selectedClips.delete(filename);
+            else selectedClips.add(filename);
+            updateBulkActions();
+        }
+
+        function updateBulkActions() {
+            document.getElementById('selected-count').innerText = selectedClips.size;
+            const btn = document.getElementById('bulk-download-btn');
+            if (selectedClips.size > 0) {
+                btn.style.opacity = '1';
+                btn.style.pointerEvents = 'auto';
+            } else {
+                btn.style.opacity = '0.5';
+                btn.style.pointerEvents = 'none';
+            }
+        }
+
+        async function forceDownload(url, filename, e) {
+            if (e) e.preventDefault();
+            try {
+                showToast(`Downloading ${filename}...`);
+                const response = await fetch(url);
+                const blob = await response.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(blobUrl);
+            } catch (err) {
+                console.error("Download failed", err);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.target = '_blank';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+        }
+
+        function downloadSelected() {
+            allClips.forEach(clip => {
+                if (selectedClips.has(clip.filename)) {
+                    forceDownload(clip.url, clip.filename);
+                }
+            });
+        }
+
+        // Init
+        window.addEventListener('DOMContentLoaded', () => {
+            // Setup slider syncs just in case they differ initially
+            document.getElementById('min-val').innerText = document.getElementById('min-duration').value;
+            document.getElementById('max-val').innerText = document.getElementById('max-duration').value;
+        });
+    </script>
+</body>
+</html>

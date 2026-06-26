@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
+import cv2
 
 load_dotenv()
 
@@ -45,12 +46,45 @@ TARGET_W      = 1080
 TARGET_H      = 1920
 TARGET_RATIO  = TARGET_W / TARGET_H   # ≈ 0.5625  (9:16)
 
-# Caption styling — bisa di-tune via .env nanti
-FONT_SIZE      = int(os.getenv("CAPTION_FONT_SIZE", "52"))
-FONT_COLOR     = os.getenv("CAPTION_FONT_COLOR", "white")
-BOX_COLOR      = os.getenv("CAPTION_BOX_COLOR", "black@0.55")
-BOX_BORDER_W   = int(os.getenv("CAPTION_BOX_BORDER", "12"))
-CAPTION_Y_POS  = os.getenv("CAPTION_Y_POS", "(h*0.78)")   # 78% dari bawah frame
+# Caption styling presets
+PRESETS = {
+    "default": {
+        "font_size": 48,
+        "font_color": "white",
+        "position": "bottom",
+        "outline_color": "black",
+        "outline_width": 2,
+        "background_box": True,
+        "background_opacity": 0.5
+    },
+    "bold_yellow": {
+        "font_size": 72,
+        "font_color": "yellow",
+        "position": "bottom",
+        "outline_color": "black",
+        "outline_width": 5,
+        "background_box": False,
+        "background_opacity": 0.0
+    },
+    "minimal_white": {
+        "font_size": 36,
+        "font_color": "white",
+        "position": "bottom",
+        "outline_color": "black",
+        "outline_width": 1,
+        "background_box": False,
+        "background_opacity": 0.0
+    },
+    "top_bar": {
+        "font_size": 48,
+        "font_color": "white",
+        "position": "top",
+        "outline_color": "black",
+        "outline_width": 1,
+        "background_box": True,
+        "background_opacity": 0.8
+    }
+}
 
 
 # ---------------------------------------------------------------------------
@@ -93,15 +127,67 @@ def probe_video(video_path: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# 2. Build crop/scale filter untuk output 9:16
+# 2. Single Face Detection (detect_single_face_position)
 # ---------------------------------------------------------------------------
-def build_crop_filter(width: int, height: int) -> str:
+def detect_single_face_position(
+    video_path: str,
+    width: int,
+    height: int,
+    start_time: float,
+    end_time: float
+) -> float | None:
+    """
+    Sample 1 frame dari tengah durasi clip untuk mendeteksi wajah.
+    Return posisi x crop yang statis, atau None jika tidak ditemukan.
+    """
+    CW = height * TARGET_RATIO
+    
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        log.warning("Gagal membuka video untuk deteksi wajah.")
+        return None
+        
+    mid_time = start_time + (end_time - start_time) / 2.0
+    cap.set(cv2.CAP_PROP_POS_MSEC, mid_time * 1000)
+    
+    face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+    if face_cascade.empty():
+        log.error("Haarcascade tidak ditemukan!")
+        cap.release()
+        return None
+
+    ret, frame = cap.read()
+    cap.release()
+
+    if not ret:
+        return None
+        
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(30, 30))
+    
+    if len(faces) > 0:
+        # Ambil yang terbesar
+        faces_sorted = sorted(faces, key=lambda f: f[2]*f[3], reverse=True)
+        fx, fy, fw, fh = faces_sorted[0]
+        cx = fx + fw / 2
+        crop_x = cx - CW / 2
+        # Clamp supaya tidak out of bounds
+        crop_x = max(0.0, min(crop_x, width - CW))
+        return crop_x
+
+    return None
+
+
+# ---------------------------------------------------------------------------
+# 3. Build crop/scale filter untuk output 9:16
+# ---------------------------------------------------------------------------
+def build_crop_filter(width: int, height: int, crop_x: float | None = None) -> str:
     """
     Buat ffmpeg video filter untuk reframe ke 9:16 (1080×1920).
 
     Strategi:
     - Landscape (W > H): center-crop area 9:16 terlebar yang muat,
-      lalu scale ke 1080×1920.
+      lalu scale ke 1080×1920. Jika crop_x tersedia, gunakan sebagai X offset.
     - Portrait / square: scale supaya tinggi = 1920, lalu pad/crop lebar ke 1080.
     """
     src_ratio = width / height
@@ -111,10 +197,19 @@ def build_crop_filter(width: int, height: int) -> str:
         # Lebar crop ideal = height * (9/16)
         crop_w = f"ih*{TARGET_W}/{TARGET_H}"
         crop_h = "ih"
-        vf = (
-            f"crop={crop_w}:{crop_h},"
-            f"scale={TARGET_W}:{TARGET_H}:flags=lanczos"
-        )
+        
+        if crop_x is not None:
+            # Gunakan posisi statis dari deteksi wajah
+            vf = (
+                f"crop={crop_w}:{crop_h}:{crop_x:.1f}:0,"
+                f"scale={TARGET_W}:{TARGET_H}:flags=lanczos"
+            )
+        else:
+            # Static center crop fallback
+            vf = (
+                f"crop={crop_w}:{crop_h},"
+                f"scale={TARGET_W}:{TARGET_H}:flags=lanczos"
+            )
     elif src_ratio < TARGET_RATIO:
         # Portrait / lebih sempit dari 9:16 → scale ke lebar 1080, pad atas-bawah
         # atau crop atas-bawah jika lebih tinggi
@@ -169,20 +264,72 @@ def build_drawtext_filter(
     transcript_segments: list[dict[str, Any]],
     clip_start: float,
     clip_end: float,
+    caption_style: dict[str, Any] | None = None,
 ) -> str:
     """
     Buat ffmpeg drawtext filter untuk segmen transkrip yang overlap dengan
     rentang [clip_start, clip_end]. Timestamp disesuaikan relatif ke awal clip.
 
+    caption_style mendukung field opsional custom berikut (override preset):
+        - font_size (int): override ukuran font dari preset
+        - line_spacing (int): jarak antar baris dalam piksel (drawtext param)
+        - position_x (float): 0.0-1.0, posisi horizontal relatif
+                               (0=kiri, 0.5=tengah, 1=kanan)
+        - position_y (float): 0.0-1.0, posisi vertikal relatif
+                               (0=atas, 1=bawah)
+    Jika position_x/position_y diisi, override logic "top"/"middle"/"bottom".
+    Jika tidak diisi, behavior preset lama tetap jalan (backward compatible).
+
     Returns
     -------
     str — satu atau lebih drawtext ekspresi dipisah ',' (bisa kosong string).
     """
+    if caption_style is None:
+        caption_style = PRESETS["default"]
+
+    font_path = caption_style.get("font_path") or get_font_file()
+    font_size = caption_style.get("font_size", 48)
+    font_color = caption_style.get("font_color", "white")
+    position_str = caption_style.get("position", "bottom")
+    outline_color = caption_style.get("outline_color", "black")
+    outline_width = caption_style.get("outline_width", 2)
+    bg_box = caption_style.get("background_box", True)
+    bg_opacity = caption_style.get("background_opacity", 0.5)
+    line_spacing = caption_style.get("line_spacing")  # opsional, int px
+    custom_pos_x = caption_style.get("position_x")    # opsional, 0.0-1.0
+    custom_pos_y = caption_style.get("position_y")    # opsional, 0.0-1.0
+
+    # --- Hitung posisi x dan y ---
+    if custom_pos_x is not None:
+        # Posisi horizontal relatif: 0=kiri, 0.5=tengah, 1=kanan
+        # Rumus: x = position_x * w - text_w * position_x
+        # Supaya teks center-aligned terhadap titik tersebut
+        px = float(custom_pos_x)
+        x_pos = f"({px}*w - text_w*{px})"
+    else:
+        x_pos = "(w-text_w)/2"  # default: tengah horizontal
+
+    if custom_pos_y is not None:
+        # Posisi vertikal relatif: 0=atas, 1=bawah
+        # Rumus: y = position_y * h - text_h * position_y
+        # Supaya teks center-aligned terhadap titik tersebut
+        py = float(custom_pos_y)
+        y_pos = f"({py}*h - text_h*{py})"
+    else:
+        # Fallback ke preset string position
+        if position_str == "top":
+            y_pos = "(h*0.15)"
+        elif position_str == "middle":
+            y_pos = "(h-text_h)/2"
+        else:  # bottom
+            y_pos = "(h*0.78)"
+
+    box_val = 1 if bg_box else 0
+    box_color_str = f"black@{bg_opacity}"
+
     clip_dur = clip_end - clip_start
     filters: list[str] = []
     
-    font_path = get_font_file()
-
     for seg in transcript_segments:
         seg_start = seg.get("start", 0.0)
         seg_end   = seg.get("end",   0.0)
@@ -214,19 +361,31 @@ def build_drawtext_filter(
         wrapped = "\n".join(lines)
         escaped = _escape_drawtext(wrapped)
 
-        dt = (
-            f"drawtext="
-            f"fontfile='{font_path}':"
-            f"text='{escaped}':"
-            f"fontsize={FONT_SIZE}:"
-            f"fontcolor={FONT_COLOR}:"
-            f"box=1:"
-            f"boxcolor={BOX_COLOR}:"
-            f"boxborderw={BOX_BORDER_W}:"
-            f"x=(w-text_w)/2:"          # tengah horizontal
-            f"y={CAPTION_Y_POS}:"       # posisi vertikal (dari .env)
+        # Build drawtext parameter string
+        dt_parts = [
+            f"drawtext=",
+            f"fontfile='{font_path}':",
+            f"text='{escaped}':",
+            f"fontsize={font_size}:",
+            f"fontcolor={font_color}:",
+            f"bordercolor={outline_color}:",
+            f"borderw={outline_width}:",
+            f"box={box_val}:",
+            f"boxcolor={box_color_str}:",
+            f"boxborderw=10:",
+        ]
+
+        # line_spacing hanya ditambahkan jika diisi (backward compatible)
+        if line_spacing is not None:
+            dt_parts.append(f"line_spacing={int(line_spacing)}:")
+
+        dt_parts.append(f"x={x_pos}:")
+        dt_parts.append(f"y={y_pos}:")
+        dt_parts.append(
             f"enable='between(t\\,{rel_start:.3f}\\,{rel_end:.3f})'"
         )
+
+        dt = "".join(dt_parts)
         filters.append(dt)
 
     return ",".join(filters)
@@ -311,6 +470,8 @@ def export_clips(
     transcript_segments: list[dict[str, Any]],
     output_dir: str | None = None,
     video_id: str | None = None,
+    caption_style: dict[str, Any] | None = None,
+    style_name: str = "default",
 ) -> list[str]:
     """
     Export semua highlight sebagai clip vertikal 9:16 dengan burnt-in caption.
@@ -328,6 +489,8 @@ def export_clips(
         Folder output. Default dari OUTPUT_DIR (.env / 'output').
     video_id : str, optional
         ID video untuk penamaan file. Default: stem nama file video.
+    caption_style : dict, optional
+        Konfigurasi styling caption (font_size, font_color, dll).
 
     Returns
     -------
@@ -356,9 +519,6 @@ def export_clips(
         f"Durasi: {info['duration']:.1f}s"
     )
 
-    crop_vf = build_crop_filter(info["width"], info["height"])
-    log.info(f"Crop filter: {crop_vf}")
-
     outputs: list[str] = []
 
     for idx, hl in enumerate(highlights, start=1):
@@ -376,8 +536,22 @@ def export_clips(
             f"{start:.1f}s → {end:.1f}s ({end-start:.1f}s)"
         )
 
+        crop_x_val = None
+        if info["width"] / info["height"] > TARGET_RATIO:
+            log.info("  Deteksi posisi wajah statis untuk clip...")
+            crop_x_val = detect_single_face_position(
+                video_path=video_path,
+                width=info["width"],
+                height=info["height"],
+                start_time=start,
+                end_time=end
+            )
+
+        crop_vf = build_crop_filter(info["width"], info["height"], crop_x=crop_x_val)
+        log.info(f"  Crop filter: {crop_vf}")
+
         # Build caption filter untuk window ini
-        caption_vf = build_drawtext_filter(transcript_segments, start, end)
+        caption_vf = build_drawtext_filter(transcript_segments, start, end, caption_style=caption_style)
         if caption_vf:
             log.info(f"  Caption filter: {len(caption_vf.split('drawtext'))-1} segmen teks")
         else:
@@ -393,6 +567,21 @@ def export_clips(
                 output_path=str(out_filename),
             )
             outputs.append(result)
+
+            # Save metadata sidecar
+            meta = {
+                "video_id": vid_id,
+                "source_video_path": str(video_path_obj.absolute()),
+                "start_time": start,
+                "end_time": end,
+                "transcript_segments": transcript_segments,
+                "style_name": style_name,
+                "crop_vf": crop_vf
+            }
+            meta_path = Path(result).with_suffix(".meta.json")
+            with open(meta_path, "w", encoding="utf-8") as f:
+                json.dump(meta, f, indent=2)
+
         except RuntimeError as exc:
             log.error(f"  Clip {idx} gagal: {exc}")
             # Lanjut ke clip berikutnya meski satu gagal
@@ -412,14 +601,15 @@ if __name__ == "__main__":
     import sys
 
     if len(sys.argv) < 4:
-        print("Usage: python exporter.py <video_path> <transcript_json> <highlights_json>")
+        print("Usage: python exporter.py <video_path> <transcript_json> <highlights_json> [preset_name]")
         print("Example: python exporter.py input/jNQXAC9IVRw.mp4 "
-              "processing/jNQXAC9IVRw.json processing/jNQXAC9IVRw_highlights.json")
+              "processing/jNQXAC9IVRw.json processing/jNQXAC9IVRw_highlights.json bold_yellow")
         sys.exit(1)
 
     vpath      = sys.argv[1]
     tpath      = sys.argv[2]
     hpath      = sys.argv[3]
+    preset     = sys.argv[4] if len(sys.argv) > 4 else "default"
 
     with open(tpath, encoding="utf-8") as f:
         tdata = json.load(f)
@@ -430,11 +620,19 @@ if __name__ == "__main__":
     hls     = hdata.get("highlights", [])
     vid_id  = tdata.get("video_id", Path(vpath).stem)
 
+    if preset and preset in PRESETS:
+        vid_id = f"{vid_id}_{preset}"
+        style = PRESETS[preset]
+    else:
+        style = PRESETS["default"]
+
     result_paths = export_clips(
         video_path=vpath,
         highlights=hls,
         transcript_segments=segs,
         video_id=vid_id,
+        caption_style=style,
+        style_name=preset,
     )
 
     if result_paths:
